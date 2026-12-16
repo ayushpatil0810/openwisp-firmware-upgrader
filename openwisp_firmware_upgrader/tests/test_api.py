@@ -422,6 +422,37 @@ class TestBuildViews(TestAPIUpgraderMixin, TestCase):
         self.assertEqual(r.data, {"device_firmwares": device_fw_list, "devices": []})
         self.assertEqual(BatchUpgradeOperation.objects.count(), 0)
 
+    def test_build_upgradeable_excludes_device_moved_to_another_organization(self):
+        env = self._create_upgrade_env(organization=self.org)
+        device = env["d1"]
+        url = reverse("upgrader:api_build_batch_upgrade", args=[env["build2"].pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertCountEqual(
+            response.data["device_firmwares"],
+            [str(env["device_fw1"].pk), str(env["device_fw2"].pk)],
+        )
+
+        other_org = self._create_org(name="other-org")
+        admin = self._create_admin()
+        token = self._obtain_auth_token(username=admin.username)
+        admin_client = Client(HTTP_AUTHORIZATION=f"Bearer {token}")
+        response = admin_client.patch(
+            reverse("config_api:device_detail", args=[device.pk]),
+            {"organization": str(other_org.pk)},
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        device.refresh_from_db()
+        self.assertEqual(device.organization_id, other_org.pk)
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data,
+            {"device_firmwares": [str(env["device_fw2"].pk)], "devices": []},
+        )
+
     def test_build_upgradeable_excludes_deactivated_devices(self):
         env = self._create_upgrade_env()
         env["d1"].deactivate()

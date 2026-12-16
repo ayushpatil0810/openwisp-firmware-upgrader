@@ -11,7 +11,7 @@ from django.conf import settings
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import MaxValueValidator
 from django.db import models, transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
@@ -256,6 +256,12 @@ class AbstractBuild(TimeStampedEditableModel):
             .objects.all()
             .select_related(*related)
             .filter(image__build__category_id=self.category_id)
+            .filter(
+                Q(image__build__category__organization_id__isnull=True)
+                | Q(
+                    device__organization_id=F("image__build__category__organization_id")
+                )
+            )
             .exclude(image__build=self, installed=True)
             .exclude(device___is_deactivated=True)
             .order_by("-created")

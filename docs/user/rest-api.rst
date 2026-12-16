@@ -323,6 +323,9 @@ instances that would be upgraded if POST is used.
 ``Device`` objects are indicated only when no ``DeviceFirmware`` object
 exists for a device which would be upgraded.
 
+For builds in an organization-specific category, the preview only includes
+devices currently in that organization.
+
 .. code-block:: text
 
     GET /api/v1/firmware-upgrader/build/{id}/upgrade/
